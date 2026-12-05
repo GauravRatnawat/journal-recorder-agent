@@ -301,6 +301,22 @@ class PrivacyTests(unittest.TestCase):
         self.assertNotIn("registry-acme-internal", text)
         self.assertIn("hidden", text)
 
+    def test_clean_entry_pushes_with_redacted_paths_already_on_remote(self):
+        root = self.repo()
+        self.git(root, "mv", "base.md", "AcmeCorp.md")
+        self.git(root, "commit", "-m", "legacy path")
+        remote = self.root / "remote.git"
+        self.git(self.root, "init", "--bare", str(remote))
+        self.git(root, "remote", "add", "origin", str(remote))
+        self.git(root, "push", "-u", "origin", "main")
+        (root / "entry.md").write_text("safe new choice")
+
+        self.assertTrue(journal.git_commit(str(root), "journal: safe choice", ["entry.md"]))
+
+        self.assertEqual(self.git(root, "rev-parse", "HEAD"),
+                         self.git(remote, "rev-parse", "main"))
+        self.assertEqual("safe new choice", self.git(remote, "show", "main:entry.md"))
+
     def test_push_checks_renamed_path_with_reused_blob(self):
         root = self.repo()
         remote = self.root / "remote.git"

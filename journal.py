@@ -681,10 +681,12 @@ def git_push(root, run):
             checked("update-ref", "-d", baseline_ref)
         head = checked("rev-parse", "HEAD")
         checked("merge-base", "--is-ancestor", base, head)
+        baseline_paths = set(checked("ls-tree", "-rz", "--name-only", base).split("\0"))
         for commit in checked("rev-list", head, f"^{base}").splitlines():
-            names = checked("ls-tree", "-rz", "--name-only", commit)
-            if safe_text(names) != names:
-                raise ValueError("Unsafe tree paths.")
+            names = set(checked("ls-tree", "-rz", "--name-only", commit).split("\0"))
+            for name in names - baseline_paths:
+                if safe_text(name) != name:
+                    raise ValueError("Unsafe tree paths.")
         objects = checked("rev-list", "--objects", head, f"^{base}")
         for row in objects.splitlines():
             oid, _, name = row.partition(" ")
