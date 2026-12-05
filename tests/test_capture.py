@@ -135,6 +135,18 @@ class CaptureTests(unittest.TestCase):
             with mock.patch.object(journal.subprocess, "run", **({"side_effect": response} if isinstance(response, Exception) else {"return_value": response})):
                 self.assertEqual("", journal.run_codex("safe prompt"))
 
+    def test_recent_entry_only_mutes_its_own_session(self):
+        root = str(self.root / "notes")
+        journal.stamp_marker(root, "demo", "claude-a")
+        journal.stamp_marker(root, "demo", "codex-b")
+        now = int(journal.time.time())
+
+        self.assertTrue(journal.is_duplicate(root, "demo", now, "claude-a"))
+        self.assertTrue(journal.is_duplicate(root, "demo", now, "codex-b"))
+        self.assertFalse(journal.is_duplicate(root, "demo", now, "codex-c"))
+        self.assertFalse(journal.is_duplicate(
+            root, "demo", now + journal.DEDUP_WINDOW_SECS, "claude-a"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -278,23 +278,42 @@ def unique_path(directory, base):
     return path
 
 
-# ── dedup marker (per project) ───────────────────────────────────────────────
+# ── dedup marker (per project file, one line per session) ────────────────────
+# Each session gets its own window, so Claude and Codex sessions in one
+# project never mute each other. Lines: "<ts> <session_id>".
 
 def marker_path(root, project):
     return os.path.join(root, project, ".last-written")
 
 
-def is_duplicate(root, project, now_ts):
+def read_marker(root, project):
     try:
         with open(marker_path(root, project)) as f:
-            last_ts = int(f.read().split()[0])
-        return now_ts - last_ts < DEDUP_WINDOW_SECS
-    except (OSError, ValueError, IndexError):
-        return False
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    stamps = []
+    for line in lines:
+        ts, _, session = line.partition(" ")
+        if ts.isdigit():
+            stamps.append((int(ts), session.strip()))
+    return stamps
+
+
+def is_duplicate(root, project, now_ts, session_id=None):
+    """session_id=None asks about any session in the project."""
+    return any(now_ts - ts < DEDUP_WINDOW_SECS
+               and (session_id is None or session == session_id)
+               for ts, session in read_marker(root, project))
 
 
 def stamp_marker(root, project, session_id=""):
-    save_text(root, marker_path(root, project), f"{int(time.time())} {session_id}\n")
+    now_ts = int(time.time())
+    session_id = "".join(session_id.split())
+    kept = [(ts, s) for ts, s in read_marker(root, project)
+            if s != session_id and now_ts - ts < DEDUP_WINDOW_SECS]
+    lines = [f"{ts} {s}" for ts, s in kept + [(now_ts, session_id)]]
+    save_text(root, marker_path(root, project), "\n".join(lines) + "\n")
 
 
 # ── transcript extraction ────────────────────────────────────────────────────
@@ -789,7 +808,7 @@ def cmd_hook(source):
     session_id = data.get("session_id") or ""
     root = journal_root()
 
-    if is_duplicate(root, project, int(time.time())):
+    if is_duplicate(root, project, int(time.time()), session_id):
         log_line(f"skip project={project} source={source} reason=recent-journal")
         return 0
 
@@ -860,7 +879,8 @@ def cmd_hook_codex(payload_arg):
 
     project = project_slug(meta.get("cwd") or cwd)
     root = journal_root()
-    if is_duplicate(root, project, int(time.time())):
+    session_id = meta.get("id") or meta.get("session_id") or ""
+    if is_duplicate(root, project, int(time.time()), session_id):
         log_line(f"skip project={project} source=codex reason=recent-journal")
         return 0
 
@@ -872,7 +892,6 @@ def cmd_hook_codex(payload_arg):
         log_line(f"skip project={project} source=codex reason=trivial msgs={substantive}")
         return 0
 
-    session_id = meta.get("id") or meta.get("session_id") or ""
     spawn_writer(root, project, session_id, "codex", digest)
     return 0
 
@@ -901,7 +920,7 @@ def cmd_hook_text(source):
         return 0
     root = journal_root()
     project = project_slug(cwd)
-    if not is_duplicate(root, project, int(time.time())):
+    if not is_duplicate(root, project, int(time.time()), session):
         spawn_writer(root, project, session, source, safe_text(text))
     return 0
 
