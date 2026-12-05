@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 
-MODEL = "claude-haiku-4-5-20251001"
+MODEL = "claude-haiku-5-5"
 DEDUP_WINDOW_SECS = 1800
 DIGEST_BUDGET_CHARS = 40_000
 MIN_SUBSTANTIVE_MSGS = 4
