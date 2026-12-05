@@ -3,9 +3,9 @@
 # Source this file, then call: generate_journal "$system" "$prompt"
 
 # Model overrides via env
-JOURNAL_CLAUDE_MODEL="${JOURNAL_CLAUDE_MODEL:-claude-sonnet-4-6}"
+JOURNAL_CLAUDE_MODEL="${JOURNAL_CLAUDE_MODEL:-claude-haiku-5-5}"
 JOURNAL_LLM_MODEL="${JOURNAL_LLM_MODEL:-}"  # passed to `llm` CLI; empty = llm's default
-JOURNAL_ANTHROPIC_MODEL="${JOURNAL_ANTHROPIC_MODEL:-claude-sonnet-4-6}"
+JOURNAL_ANTHROPIC_MODEL="${JOURNAL_ANTHROPIC_MODEL:-claude-haiku-5-5}"
 JOURNAL_OPENAI_MODEL="${JOURNAL_OPENAI_MODEL:-gpt-4o-mini}"
 
 # detect_backend: echoes one of: claude | llm | anthropic | openai | none
